@@ -59,7 +59,7 @@ test('isAllowed() shows what the user may open', function () use ($latte) {
 });
 
 
-test('isAllowed() is true for any of the privileges and false for an unknown resource', function () use ($latte) {
+test('isAllowed() is true for any of the privileges, an unknown resource is an error', function () use ($latte) {
 	Assert::same('yes', $latte->renderToString('{if isAllowed("Backend:Permission", "roles", "users")}yes{/if}'));
-	Assert::same('', $latte->renderToString('{if isAllowed("Backend:Missing", "default")}yes{/if}'));
+	Assert::exception(fn() => $latte->renderToString('{if isAllowed("Backend:Missing", "default")}yes{/if}'), Nette\InvalidStateException::class);
 });

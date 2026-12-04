@@ -6,7 +6,6 @@ use Nette\Application\UI\Component;
 use Nette\Application\UI\Form;
 use Nette\Application\UI\Presenter;
 use Nette\ComponentModel\IComponent;
-use Nette\InvalidStateException;
 use Nette\Security\User;
 use ReflectionAttribute;
 use ReflectionClass;
@@ -46,18 +45,14 @@ final class Privilege
 
 
 	/**
-	 * True when the user has at least one of the privileges on the resource (e.g. a menu item leading
-	 * to several actions). A resource or role the ACL does not know is denied instead of failing with an exception.
+	 * True when the user has at least one of the privileges on the resource (e.g. a menu item leading to several
+	 * actions). A resource or role the ACL does not know throws, as User::isAllowed() of Nette does: it is an error.
 	 */
 	public static function isAllowed(User $user, string $resource, string $privilege, string ...$privileges): bool
 	{
 		foreach ([$privilege, ...$privileges] as $item) {
-			try {
-				if ($user->isAllowed($resource, $item)) {
-					return true;
-				}
-			} catch (InvalidStateException) {
-				return false;
+			if ($user->isAllowed($resource, $item)) {
+				return true;
 			}
 		}
 

@@ -71,7 +71,8 @@ security:
 ```
 
 A new presenter needs its resource (and a guest rule when it is public) in the `acl.neon` next to it.
-A presenter without a resource is denied, see below.
+A presenter without a resource is an error (`Nette\InvalidStateException`, as in Nette), so a forgotten resource
+shows at once.
 
 ## Presenter Authorization
 
@@ -110,7 +111,8 @@ Unauthorized access:
 - not logged in: redirect to `:Sign:in` with a backlink (override `signInDestination()` to change the target); only a
   plain GET page is stored, a signal or a form is not replayed after signing in
 - logged in but forbidden: HTTP 403
-- a presenter without a registered ACL resource is denied the same way, so a forgotten resource never opens a page
+- a presenter without a registered ACL resource throws `Nette\InvalidStateException`, as `User::isAllowed()` of Nette
+  does: a forgotten resource is an error you see, it never opens a page
 
 ### The Access attribute
 
@@ -184,7 +186,7 @@ Hiding a button is only for comfort; the signal itself is still checked by the `
 ## Checking Other Places
 
 For a menu item or a link to another presenter, `Privilege::isAllowed()` is true when the user has at least one
-of the privileges on the resource. A resource or role the ACL does not know is denied instead of throwing:
+of the privileges on the resource. A resource or role the ACL does not know throws, as `User::isAllowed()` of Nette:
 
 ```php
 use Drago\Permission\Privilege;

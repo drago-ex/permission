@@ -83,6 +83,6 @@ test('The privilege on the presenter of the component shows the button', functio
 });
 
 
-test('A presenter without an ACL resource hides it, as the Authorization trait denies it', function () {
-	Assert::false(isDeleteAllowed('editor', 'Backend:Unknown'));
+test('A presenter without an ACL resource is an error, as in Nette', function () {
+	Assert::exception(fn() => isDeleteAllowed('editor', 'Backend:Unknown'), Nette\InvalidStateException::class);
 });

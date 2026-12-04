@@ -61,8 +61,8 @@ test('Any of the privileges allows the resource', function () use ($user) {
 });
 
 
-test('A resource the ACL does not know is denied', function () use ($user) {
-	Assert::false(Privilege::isAllowed($user, 'Backend:Missing', 'default'));
+test('A resource the ACL does not know is an error, as in Nette', function () use ($user) {
+	Assert::exception(fn() => Privilege::isAllowed($user, 'Backend:Missing', 'default'), Nette\InvalidStateException::class);
 });
 
 

@@ -236,13 +236,12 @@ test('A signal or a form of a guest is not stored, so it is not replayed after s
 });
 
 
-test('A presenter without a registered ACL resource is denied, not a server error', function () {
+test('A presenter without a registered ACL resource is an error, as in Nette', function () {
 	$presenter = createPresenter(user(), name: 'Unregistered');
-	Assert::exception(fn() => $presenter->onStartup(), BadRequestException::class, 'Forbidden', 403);
+	Assert::exception(fn() => $presenter->onStartup(), Nette\InvalidStateException::class, "Resource 'Unregistered' does not exist.");
 
 	$presenter = createPresenter(null, name: 'Unregistered');
-	$presenter->onStartup();
-	Assert::same(':Sign:in', $presenter->redirectedTo[0]);
+	Assert::exception(fn() => $presenter->onStartup(), Nette\InvalidStateException::class);
 });
 
 
