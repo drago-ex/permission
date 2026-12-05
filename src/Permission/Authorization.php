@@ -9,18 +9,18 @@ use Nette\Application\UI\Presenter;
 
 /**
  * Checks the ACL of a presenter, with the presenter name as the resource and the operation as the privilege:
- * the page (its action, e.g. "default") on startup, and a signal right before its handler runs, when the receiving
- * component exists (its name, e.g. "delete", or what its Access attribute sets).
+ * the page (its action, "view" for "default") on startup, and a signal right before its handler runs, when the receiving
+ * component exists (its name, e.g. "delete", or what its attribute View, Add, Edit, Delete or Privilege sets).
  * @mixin Presenter
  * @phpstan-require-extends Presenter
  */
 trait Authorization
 {
-	/** Registers the check of the page (the action as the privilege) on presenter startup. */
+	/** Registers the check of the page (its action as the privilege, "view" for "default") on presenter startup. */
 	public function injectAuthorization(): void
 	{
 		$this->onStartup[] = function (): void {
-			$this->checkPrivilege($this->getAction());
+			$this->checkPrivilege(PrivilegeResolver::forAction($this->getAction()));
 		};
 	}
 
@@ -36,7 +36,7 @@ trait Authorization
 		if ($signal !== null) {
 			[$receiver, $name] = $signal;
 			$component = $receiver === '' ? $this : $this->getComponent($receiver, throw: false);
-			$privilege = $component === null ? $name : Privilege::forSignal($component, $name);
+			$privilege = $component === null ? $name : PrivilegeResolver::forSignal($component, $name);
 			if ($privilege !== null) {
 				$this->checkPrivilege($privilege);
 			}
@@ -61,7 +61,7 @@ trait Authorization
 	private function checkPrivilege(string $privilege): void
 	{
 		$user = $this->getUser();
-		if (Privilege::isAllowed($user, (string) $this->getName(), $privilege)) {
+		if (PrivilegeResolver::isAllowed($user, (string) $this->getName(), $privilege)) {
 			return;
 		}
 

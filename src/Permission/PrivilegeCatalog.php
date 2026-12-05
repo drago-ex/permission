@@ -10,14 +10,15 @@ use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
 use ReflectionNamedType;
-use function is_string, strlen;
+use function strlen;
 
 
 /**
  * Reads the privileges of a presenter from its code, with the same rules the Authorization trait checks:
- * the pages (action*(), render*() and the templates next to the presenter) and the signals of the presenter and of
- * its components (handle*() methods and forms, named by the Access attribute or by their own name). Signals that
- * need only the page or take the privilege from a parameter are left out. For an administration of permissions.
+ * the pages (action*(), render*() and the templates next to the presenter; "view" for "default") and the signals of
+ * the presenter and of its components (handle*() methods and forms, named by their attribute Add, Edit, Delete or
+ * Privilege or by their own name). Signals with View or with the privilege from a parameter are left out. For
+ * an administration of permissions.
  */
 final readonly class PrivilegeCatalog
 {
@@ -77,7 +78,7 @@ final readonly class PrivilegeCatalog
 			$name = $method->getName();
 			foreach (['action', 'render'] as $prefix) {
 				if (str_starts_with($name, $prefix) && strlen($name) > strlen($prefix)) {
-					$this->addSource($sources, lcfirst(substr($name, strlen($prefix))), self::Page, $name);
+					$this->addSource($sources, PrivilegeResolver::forAction(lcfirst(substr($name, strlen($prefix)))), self::Page, $name);
 				}
 			}
 		}
@@ -86,7 +87,7 @@ final readonly class PrivilegeCatalog
 		foreach ($file !== false ? (glob(dirname($file) . '/*.latte') ?: []) : [] as $template) {
 			$name = basename($template, '.latte');
 			if (!str_starts_with($name, '@')) {
-				$this->addSource($sources, $name, self::Page, basename($template));
+				$this->addSource($sources, PrivilegeResolver::forAction($name), self::Page, basename($template));
 			}
 		}
 	}
@@ -97,43 +98,43 @@ final readonly class PrivilegeCatalog
 	 * @param array<string, array<string, list<string>>> $sources
 	 * @param ReflectionClass<covariant object> $class
 	 */
-	private function addComponent(array &$sources, ReflectionClass $class, ?Access $inherited, int $depth): void
+	private function addComponent(array &$sources, ReflectionClass $class, ?PrivilegeRule $inherited, int $depth): void
 	{
-		$access = $depth === 0 ? null : (Privilege::classAccess($class) ?? $inherited);
+		$rule = $depth === 0 ? null : (PrivilegeResolver::classRule($class) ?? $inherited);
 
 		foreach ($class->getMethods() as $method) {
 			$name = $method->getName();
 			if (str_starts_with($name, 'handle') && strlen($name) > 6 && $method->isPublic()) {
-				$privilege = $this->getPrivilege(Privilege::methodAccess($method) ?? $access, lcfirst(substr($name, 6)));
+				$privilege = $this->getPrivilege(PrivilegeResolver::methodRule($method) ?? $rule, lcfirst(substr($name, 6)));
 				if ($privilege !== null) {
 					$this->addSource($sources, $privilege, self::Signal, $class->getShortName() . '::' . $name);
 				}
 
 			} elseif (str_starts_with($name, 'createComponent') && strlen($name) > 15 && $depth < self::MaxDepth) {
 				$child = $this->getReturnClass($method);
-				$childAccess = Privilege::methodAccess($method) ?? $access;
+				$childRule = PrivilegeResolver::methodRule($method) ?? $rule;
 				if ($child?->isSubclassOf(Form::class) || $child?->getName() === Form::class) {
 					$formName = lcfirst(substr($name, 15));
-					$privilege = $this->getPrivilege(Privilege::classAccess($child) ?? $childAccess, $formName);
+					$privilege = $this->getPrivilege(PrivilegeResolver::classRule($child) ?? $childRule, $formName);
 					if ($privilege !== null) {
 						$this->addSource($sources, $privilege, self::Form, $formName);
 					}
 				} elseif ($child?->isSubclassOf(Component::class)) {
-					$this->addComponent($sources, $child, $childAccess, $depth + 1);
+					$this->addComponent($sources, $child, $childRule, $depth + 1);
 				}
 			}
 		}
 	}
 
 
-	/** The privilege a signal needs: by the Access attribute or its own name; null when the page is enough. */
-	private function getPrivilege(?Access $access, string $default): ?string
+	/** The privilege a signal needs: by its attribute or its own name; null when the page is enough (View). */
+	private function getPrivilege(?PrivilegeRule $rule, string $default): ?string
 	{
-		if ($access === null) {
+		if ($rule === null) {
 			return $default;
 		}
 
-		return $access->parameter === null && is_string($access->privilege) ? $access->privilege : null;
+		return $rule->getParameter() === null ? $rule->getPrivilege() : null;
 	}
 
 

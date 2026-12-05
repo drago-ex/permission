@@ -2,7 +2,11 @@
 
 namespace Fixture\Blog;
 
-use Drago\Permission\Access;
+use Drago\Permission\Add;
+use Drago\Permission\Delete;
+use Drago\Permission\Edit;
+use Drago\Permission\Privilege;
+use Drago\Permission\View;
 use Nette\Application\UI\Control;
 use Nette\Application\UI\Form;
 use Nette\Application\UI\Presenter;
@@ -16,7 +20,7 @@ final class BlogPresenter extends Presenter
 	}
 
 
-	#[Access]
+	#[View]
 	public function handlePing(): void
 	{
 	}
@@ -33,7 +37,7 @@ final class BlogPresenter extends Presenter
 	}
 
 
-	#[Access('edit')]
+	#[Edit]
 	protected function createComponentImport(): ImportControl
 	{
 		return new ImportControl;
@@ -43,30 +47,48 @@ final class BlogPresenter extends Presenter
 
 final class ArticlesControl extends Control
 {
+	#[Add]
+	public function handleAdd(): void
+	{
+	}
+
+
 	public function handleDelete(int $id): void
 	{
 	}
 
 
-	#[Access('edit')]
+	#[Delete]
+	public function handleRemove(int $id): void
+	{
+	}
+
+
+	#[Edit]
 	public function handleSave(): void
 	{
 	}
 
 
-	#[Access]
+	#[Privilege('publish')]
+	public function handlePublish(int $id): void
+	{
+	}
+
+
+	#[View]
 	public function handlePreview(): void
 	{
 	}
 
 
-	#[Access(parameter: 'name')]
+	#[Privilege(parameter: 'name')]
 	public function handleAction(string $name): void
 	{
 	}
 
 
-	#[Access('approve')]
+	#[Privilege('approve')]
 	protected function createComponentComments(): Form
 	{
 		return new Form;

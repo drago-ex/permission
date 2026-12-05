@@ -32,14 +32,14 @@ $catalog = new PrivilegeCatalog(new class implements IPresenterFactory {
 
 test('Pages come from the actions, the render methods and the templates', function () use ($catalog) {
 	$privileges = $catalog->getPrivileges('Backend:Blog');
-	Assert::same(['edit', 'default', 'categories'], array_slice($privileges, 0, 3));
+	Assert::same(['edit', 'view', 'categories'], array_slice($privileges, 0, 3));
 });
 
 
-test('Signals are named by Access or by themselves, page-only and parameter ones are left out', function () use ($catalog) {
+test('Signals are named by their attribute or by themselves, View and parameter ones are left out', function () use ($catalog) {
 	$privileges = $catalog->getPrivileges('Backend:Blog');
 	sort($privileges);
-	Assert::same(['approve', 'archive', 'categories', 'default', 'delete', 'edit'], $privileges);
+	Assert::same(['add', 'approve', 'archive', 'categories', 'delete', 'edit', 'publish', 'view'], $privileges);
 });
 
 
@@ -49,9 +49,14 @@ test('Sources tell which places of the code need each privilege', function () us
 		PrivilegeCatalog::Page => ['actionEdit'],
 		PrivilegeCatalog::Signal => ['ArticlesControl::handleSave', 'ImportControl::handleUpload'],
 	], $sources['edit']);
-	Assert::same([PrivilegeCatalog::Page => ['renderDefault', 'default.latte']], $sources['default']);
+	Assert::same([PrivilegeCatalog::Page => ['renderDefault', 'default.latte']], $sources['view']);
 	Assert::same([PrivilegeCatalog::Page => ['categories.latte']], $sources['categories']);
-	Assert::same([PrivilegeCatalog::Signal => ['ArticlesControl::handleDelete']], $sources['delete']);
+	Assert::same([PrivilegeCatalog::Signal => ['ArticlesControl::handleAdd']], $sources['add']);
+	Assert::same(
+		[PrivilegeCatalog::Signal => ['ArticlesControl::handleDelete', 'ArticlesControl::handleRemove']],
+		$sources['delete'],
+	);
+	Assert::same([PrivilegeCatalog::Signal => ['ArticlesControl::handlePublish']], $sources['publish']);
 	Assert::same([PrivilegeCatalog::Form => ['comments']], $sources['approve']);
 	Assert::same([PrivilegeCatalog::Form => ['archive']], $sources['archive']);
 	Assert::same($catalog->getPrivileges('Backend:Blog'), array_keys($sources));

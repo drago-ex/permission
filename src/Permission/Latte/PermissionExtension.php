@@ -2,7 +2,7 @@
 
 namespace Drago\Permission\Latte;
 
-use Drago\Permission\Privilege;
+use Drago\Permission\PrivilegeResolver;
 use Latte\Extension;
 use Nette\Security\User;
 
@@ -24,7 +24,7 @@ final class PermissionExtension extends Extension
 	{
 		return [
 			'isAllowed' => fn(string $resource, string $privilege, string ...$privileges): bool
-				=> Privilege::isAllowed($this->user, $resource, $privilege, ...$privileges),
+				=> PrivilegeResolver::isAllowed($this->user, $resource, $privilege, ...$privileges),
 		];
 	}
 }

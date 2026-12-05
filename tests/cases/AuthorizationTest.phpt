@@ -4,9 +4,12 @@
  * Test: Drago\Permission\Authorization
  */
 
-use Drago\Permission\Access;
+use Drago\Permission\Add;
 use Drago\Permission\Authorization;
+use Drago\Permission\Edit;
+use Drago\Permission\Privilege;
 use Drago\Permission\Role;
+use Drago\Permission\View;
 use Nette\Application\BadRequestException;
 use Nette\Application\Request;
 use Nette\Application\UI\Control;
@@ -30,10 +33,17 @@ final class ArticlesControl extends Control
 	public array $called = [];
 
 
-	#[Access]
+	#[View]
 	public function handlePreview(): void
 	{
 		$this->called[] = 'preview';
+	}
+
+
+	#[Add]
+	public function handleCreate(): void
+	{
+		$this->called[] = 'create';
 	}
 
 
@@ -43,14 +53,14 @@ final class ArticlesControl extends Control
 	}
 
 
-	#[Access('edit')]
+	#[Edit]
 	public function handleSave(): void
 	{
 		$this->called[] = 'save';
 	}
 
 
-	#[Access(parameter: 'name')]
+	#[Privilege(parameter: 'name')]
 	public function handleAction(string $name): void
 	{
 		$this->called[] = "action $name";
@@ -59,7 +69,7 @@ final class ArticlesControl extends Control
 
 
 /** Every signal of the component, and of its subcomponents, needs only the page. */
-#[Access]
+#[View]
 final class FiltersControl extends Control
 {
 	public function handleReset(): void
@@ -84,7 +94,7 @@ class GuardedPresenter extends Presenter
 	public ?array $redirectedTo = null;
 
 
-	#[Access]
+	#[View]
 	public function handlePing(): void
 	{
 	}
@@ -146,7 +156,7 @@ final class TestUserStorage implements UserStorage
 
 /**
  * The presenter $name with the action and an optional signal ("receiver:signal") with its parameters,
- * for a user with the identity; a user may open "default" and "edit".
+ * for a user with the identity; a user may open "view" and "edit", the role legacy only the old name "default".
  * @param array<string, mixed> $params
  */
 function createPresenter(
@@ -162,7 +172,9 @@ function createPresenter(
 	$acl->addRole(Role::Guest);
 	$acl->addRole(Role::User, Role::Guest);
 	$acl->addResource('Admin');
-	$acl->allow(Role::User, 'Admin', ['default', 'edit']);
+	$acl->addRole('legacy');
+	$acl->allow(Role::User, 'Admin', ['view', 'edit']);
+	$acl->allow('legacy', 'Admin', 'default');
 
 	$presenter = new GuardedPresenter;
 	$presenter->setParent(null, $name);
@@ -218,6 +230,12 @@ test('A page is checked by its action', function () {
 });
 
 
+test('The page default needs the privilege view, not its action name', function () {
+	$presenter = createPresenter(new SimpleIdentity(2, ['legacy']));
+	Assert::exception(fn() => $presenter->onStartup(), BadRequestException::class, 'Forbidden', 403);
+});
+
+
 test('A guest is redirected to sign in with a backlink', function () {
 	$presenter = createPresenter(null);
 	$presenter->onStartup();
@@ -252,21 +270,28 @@ test('A signal needs the privilege named like it, before its handler runs', func
 });
 
 
-test('Access sets the privilege of a signal', function () {
+test('Edit sets the privilege of a signal', function () {
 	$presenter = createPresenter(user(), signal: 'articles:save');
 	$presenter->processSignal();
 	Assert::same(['save'], called($presenter));
 });
 
 
-test('Access without a privilege lets the page decide', function () {
+test('Add needs the privilege add', function () {
+	$presenter = createPresenter(user(), signal: 'articles:create');
+	assertForbidden($presenter);
+	Assert::same([], called($presenter));
+});
+
+
+test('View lets the page decide', function () {
 	$presenter = createPresenter(user(), signal: 'articles:preview');
 	$presenter->processSignal();
 	Assert::same(['preview'], called($presenter));
 });
 
 
-test('Access with a parameter takes the privilege from the signal parameter', function () {
+test('Privilege with a parameter takes the privilege from the signal parameter', function () {
 	$presenter = createPresenter(user(), signal: 'articles:action', params: ['name' => 'edit']);
 	$presenter->processSignal();
 	Assert::same(['action edit'], called($presenter));
@@ -275,7 +300,7 @@ test('Access with a parameter takes the privilege from the signal parameter', fu
 });
 
 
-test('Access on a component class covers its signals and those of its subcomponents', function () {
+test('View on a component class covers its signals and those of its subcomponents', function () {
 	Assert::noError(fn() => createPresenter(user(), signal: 'filters:reset')->processSignal());
 	Assert::noError(fn() => createPresenter(user(), signal: 'filters-form:submit')->processSignal());
 });

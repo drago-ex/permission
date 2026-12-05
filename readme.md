@@ -26,7 +26,9 @@ composer require drago-ex/permission
 - Default roles: guest, user, admin
 - ACL in neon files, one per module
 - Automatic presenter authorization
-- Privileges named by the operation (`default`, `edit`, `delete`), set by the `Access` attribute where needed
+- The same privileges in every module: `view`, `add`, `edit`, `delete`, set by attributes, and privileges of their own
+  for other operations (`publish`, `export`)
+- One form for adding and editing, as [Nette recommends](https://doc.nette.org/en/best-practices/creating-editing-form)
 - Latte function `isAllowed()` for menus and links
 - Role switch panel for Tracy
 
@@ -90,21 +92,23 @@ class BasePresenter extends Nette\Application\UI\Presenter
 As in the [Nette ACL](https://doc.nette.org/en/security/acl), the resource is what is protected (the presenter)
 and the privilege is the operation:
 
-| When                                    | Privilege                                                |
-|-----------------------------------------|----------------------------------------------------------|
-| on startup, every request               | the action: `default`, `comments`, `edit`                |
-| a signal, right before its handler runs | the signal: `delete!` → `delete`, `approve!` → `approve` |
+| When                                    | Privilege                                                                  |
+|-----------------------------------------|----------------------------------------------------------------------------|
+| on startup, every request               | the action: `default` → `view`, other actions by their name (`users`)      |
+| a signal, right before its handler runs | its attribute (`#[Add]` → `add`), else its name: `approve!` → `approve`    |
 
-A signal also needs its page: deleting on `Blog:default` needs `default` and `delete`. The rules then read
-like the application:
+Every module uses the same base privileges `view`, `add`, `edit` and `delete`, so a role may add without editing.
+Any other operation has a privilege of its own (`publish`, `approveComment`, `export`), never folded into `edit`.
+A signal also needs its page: deleting on `Blog:default` needs `view` and `delete`. The rules then read like
+the application:
 
 ```neon
 security:
 	roles:
-		editor: [user]
+		author: [user]
 	rules:
 		allow:
-			- [editor, Backend:Blog, [default, comments, edit]]   # may edit, not delete
+			- [author, Backend:Blog, [view, add, edit]]   # writes articles, does not delete or publish them
 ```
 
 Unauthorized access:
@@ -114,46 +118,123 @@ Unauthorized access:
 - a presenter without a registered ACL resource throws `Nette\InvalidStateException`, as `User::isAllowed()` of Nette
   does: a forgotten resource is an error you see, it never opens a page
 
-### The Access attribute
+### Attributes
 
-A signal without the attribute needs the privilege named like it, a form the privilege named like the form
-(the `delete` form → `delete`). The `Access` attribute changes that on the handler, or on the factory
-`createComponent<Name>()` or the class of a component for all its signals and subcomponents (e.g. its form):
+A signal without an attribute needs the privilege named like it, a form the privilege named like the form
+(the `delete` form → `delete`). An attribute sets it on the handler, or on the factory `createComponent<Name>()`
+or the class of a component for all its signals and subcomponents (e.g. its form):
+
+| Attribute                         | Privilege                                                       |
+|-----------------------------------|-----------------------------------------------------------------|
+| `#[View]`                         | none of its own, the page is enough (sorting, preview, dialogs) |
+| `#[Add]`, `#[Edit]`, `#[Delete]`  | `add`, `edit`, `delete`                                         |
+| `#[Privilege('publish')]`         | a privilege of its own                                          |
+| `#[Privilege(parameter: 'name')]` | the value of the signal parameter, else the signal name         |
 
 ```php
-use Drago\Permission\Access;
+use Drago\Permission\Delete;
+use Drago\Permission\Edit;
+use Drago\Permission\Privilege;
+use Drago\Permission\View;
 
 class ArticleControl extends Nette\Application\UI\Control
 {
+	#[Delete]
 	public function handleDelete(int $id): void      // delete
 	{
 	}
 
 
-	#[Access('edit')]
+	#[Edit]
 	public function handleRemoveImage(int $id): void // edit, a part of editing
 	{
 	}
 
 
-	#[Access]
-	public function handlePreview(): void            // the page is enough
+	#[Privilege('publish')]
+	public function handlePublish(int $id): void     // publish
 	{
 	}
 
 
-	#[Access('edit')]
-	protected function createComponentArticle(): Form // edit, its submit
+	#[View]
+	public function handlePreview(): void            // the page is enough
 	{
 	}
 }
 ```
 
-`#[Access(parameter: 'name')]` takes the privilege from a signal parameter. The signal is checked when its component
-already exists, so the attribute of the real class decides, whatever the component is named.
-[drago-ex/datagrid](https://github.com/drago-ex/datagrid) uses it this way: sorting, filters, paging and the page size
-need only the page, and a row action needs the privilege named like the action (`addActionEdit()` → `edit`,
-`addActionDelete()` → `delete`).
+The signal is checked when its component already exists, so the attribute of the real class decides, whatever
+the component is named. [drago-ex/datagrid](https://github.com/drago-ex/datagrid) marks sorting, filters, paging
+and the page size with `#[View]`, and a row action with `#[Privilege(parameter: 'name')]`, so it needs the privilege
+named like the action (`addActionEdit()` → `edit`, `addActionDelete()` → `delete`).
+
+### One Form for Adding and Editing
+
+As in [Nette](https://doc.nette.org/en/best-practices/creating-editing-form), one form adds and edits a record, with
+a handler for each. In a component (e.g. in an offcanvas opened by AJAX) the id of the edited record is a persistent
+parameter, so the submit knows it; the factory only builds the fields and attaches the handler by the id. The submit
+itself needs only the page (`#[View]`), each handler checks its privilege with `requireAllowed()` of `AccessCheck`
+(below), and the edit also that the record exists, because a URL can be forged:
+
+```php
+use Drago\Permission\Add;
+use Drago\Permission\Edit;
+use Drago\Permission\View;
+use Nette\Application\Attributes\Persistent;
+
+class ArticleControl extends Nette\Application\UI\Control
+{
+	use Drago\Permission\AccessCheck;
+
+	#[Persistent]
+	public ?int $id = null;
+
+
+	#[Add]
+	public function handleAdd(): void
+	{
+		$this->id = null;
+		// open the form
+	}
+
+
+	#[Edit]
+	public function handleEdit(int $id): void
+	{
+		$article = $this->repository->get($id) ?? $this->error();
+		$this->id = $id;
+		$this['article']->setDefaults($article);
+		// open the form
+	}
+
+
+	#[View]
+	protected function createComponentArticle(): Form
+	{
+		$form = $this->formFactory->create();
+		// fields
+		$form->onSuccess[] = $this->id === null ? $this->addSucceeded(...) : $this->editSucceeded(...);
+		return $form;
+	}
+
+
+	private function addSucceeded(Form $form, ArticleValues $values): void
+	{
+		$this->requireAllowed('add');
+		// insert
+	}
+
+
+	private function editSucceeded(Form $form, ArticleValues $values): void
+	{
+		$this->requireAllowed('edit');
+		$this->repository->get($this->id) ?? $this->error();
+		// update
+		$this->id = null;
+	}
+}
+```
 
 The attribute needs nothing at runtime: PHP ignores an attribute whose class is not installed, so any Nette component
 or package can mark its signals and still work without this package.
@@ -181,17 +262,20 @@ $grid->addActionDelete(fn(int $id) => $this->handleDelete($id))
 <a n:if="$control->isAllowed('add')" n:href="add!" class="btn btn-primary btn-sm">Add</a>
 ```
 
-Hiding a button is only for comfort; the signal itself is still checked by the `Authorization` trait.
+Hiding a button is only for comfort; the signal itself is still checked by the `Authorization` trait. Where no signal
+is checked, `requireAllowed('edit')` ends the request with 403 (`ForbiddenRequestException`), e.g. in the handlers
+of one form for adding and editing.
 
 ## Checking Other Places
 
-For a menu item or a link to another presenter, `Privilege::isAllowed()` is true when the user has at least one
-of the privileges on the resource. A resource or role the ACL does not know throws, as `User::isAllowed()` of Nette:
+For a menu item or a link to another presenter, `PrivilegeResolver::isAllowed()` is true when the user has at least
+one of the privileges on the resource. A resource or role the ACL does not know throws, as `User::isAllowed()` of Nette.
+`PrivilegeResolver::forAction()` gives the privilege of a page (`default` → `view`):
 
 ```php
-use Drago\Permission\Privilege;
+use Drago\Permission\PrivilegeResolver;
 
-Privilege::isAllowed($this->getUser(), 'Backend:Permission', 'default', 'users');
+PrivilegeResolver::isAllowed($this->getUser(), 'Backend:Permission', 'users', 'roles');
 ```
 
 In templates, register the Latte extension (requires `latte/latte`):
@@ -205,7 +289,7 @@ latte:
 and use the function `isAllowed()` with the same arguments:
 
 ```latte
-<li n:if="isAllowed('Backend:Permission', 'default', 'users')">
+<li n:if="isAllowed('Backend:Permission', 'users', 'roles')">
 	<a n:href=":Backend:Permission:">Permissions</a>
 </li>
 ```
@@ -213,12 +297,13 @@ and use the function `isAllowed()` with the same arguments:
 ## Privileges of a Presenter
 
 `PrivilegeCatalog` reads the privileges of a presenter from its code by the same rules: the pages (`action*()`,
-`render*()` and the templates next to it) and the signals and forms of the presenter and its components. Signals that
-need only the page are left out. An administration of permissions offers them without any list kept by hand:
+`render*()` and the templates next to it, `view` for `default`) and the signals and forms of the presenter and its
+components. Signals with `#[View]` are left out. An administration of permissions offers them without any list kept
+by hand:
 
 ```php
 $catalog = new Drago\Permission\PrivilegeCatalog($presenterFactory);
-$catalog->getPrivileges('Backend:Blog'); // ['default', 'approveComment', 'deleteComment', 'edit', …]
+$catalog->getPrivileges('Backend:Blog'); // ['view', 'add', 'edit', 'delete', 'approveComment', …]
 ```
 
 `getSources()` also tells which places of the code need each privilege, by kind (`PrivilegeCatalog::Page`,

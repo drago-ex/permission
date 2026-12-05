@@ -5,6 +5,7 @@
  */
 
 use Drago\Permission\AccessCheck;
+use Nette\Application\ForbiddenRequestException;
 use Nette\Application\UI\Control;
 use Nette\Application\UI\Presenter;
 use Nette\Http\Request;
@@ -56,8 +57,8 @@ final class SignedInStorage implements UserStorage
 }
 
 
-/** Whether the control "articles" in the presenter $presenterName shows its delete button to a user with the role. */
-function isDeleteAllowed(string $role, string $presenterName): bool
+/** The control "articles" in the presenter $presenterName for a user with the role. */
+function createArticles(string $role, string $presenterName): ArticlesControl
 {
 	$acl = new Permission;
 	$acl->addRole('editor');
@@ -73,7 +74,14 @@ function isDeleteAllowed(string $role, string $presenterName): bool
 	$presenter->injectPrimary(new Request(new UrlScript('http://example.com/')), new Response, user: $user);
 	$presenter->addComponent($control = new ArticlesControl, 'articles');
 
-	return $control->isAllowed('delete');
+	return $control;
+}
+
+
+/** Whether the control "articles" in the presenter $presenterName shows its delete button to a user with the role. */
+function isDeleteAllowed(string $role, string $presenterName): bool
+{
+	return createArticles($role, $presenterName)->isAllowed('delete');
 }
 
 
@@ -85,4 +93,13 @@ test('The privilege on the presenter of the component shows the button', functio
 
 test('A presenter without an ACL resource is an error, as in Nette', function () {
 	Assert::exception(fn() => isDeleteAllowed('editor', 'Backend:Unknown'), Nette\InvalidStateException::class);
+});
+
+
+test('requireAllowed() refuses a user without the privilege with 403', function () {
+	Assert::exception(
+		fn() => createArticles('reader', 'Backend:Blog')->requireAllowed('delete'),
+		ForbiddenRequestException::class,
+	);
+	Assert::noError(fn() => createArticles('editor', 'Backend:Blog')->requireAllowed('delete'));
 });
