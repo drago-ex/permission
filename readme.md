@@ -26,8 +26,8 @@ composer require drago-ex/permission
 - Default roles: guest, user, admin
 - ACL in neon files, one per module
 - Automatic presenter authorization
-- The same privileges in every module: `view`, `add`, `edit`, `delete`, set by attributes, and privileges of their own
-  for other operations (`publish`, `export`)
+- Pages by the names of their actions (`default`, `users`), signals by attributes: `add`, `edit`, `delete` in every
+  module, and privileges of their own for other operations (`publish`, `export`)
 - One form for adding and editing, as [Nette recommends](https://doc.nette.org/en/best-practices/creating-editing-form)
 - Latte function `isAllowed()` for menus and links
 - Role switch panel for Tracy
@@ -94,12 +94,13 @@ and the privilege is the operation:
 
 | When                                    | Privilege                                                                  |
 |-----------------------------------------|----------------------------------------------------------------------------|
-| on startup, every request               | the action: `default` → `view`, other actions by their name (`users`)      |
+| on startup, every request               | the action by its name (`default`, `users`)                                |
 | a signal, right before its handler runs | its attribute (`#[Add]` → `add`), else its name: `approve!` → `approve`    |
 
-Every module uses the same base privileges `view`, `add`, `edit` and `delete`, so a role may add without editing.
+Pages are named by their actions and templates (`default`, `users`), so the permissions show where they belong.
+Signals of every module use the same privileges `add`, `edit` and `delete`, so a role may add without editing.
 Any other operation has a privilege of its own (`publish`, `approveComment`, `export`), never folded into `edit`.
-A signal also needs its page: deleting on `Blog:default` needs `view` and `delete`. The rules then read like
+A signal also needs its page: deleting on `Blog:default` needs `default` and `delete`. The rules then read like
 the application:
 
 ```neon
@@ -108,7 +109,7 @@ security:
 		author: [user]
 	rules:
 		allow:
-			- [author, Backend:Blog, [view, add, edit]]   # writes articles, does not delete or publish them
+			- [author, Backend:Blog, [default, add, edit]]   # writes articles, does not delete or publish them
 ```
 
 Unauthorized access:
@@ -269,8 +270,8 @@ of one form for adding and editing.
 ## Checking Other Places
 
 For a menu item or a link to another presenter, `PrivilegeResolver::isAllowed()` is true when the user has at least
-one of the privileges on the resource. A resource or role the ACL does not know throws, as `User::isAllowed()` of Nette.
-`PrivilegeResolver::forAction()` gives the privilege of a page (`default` → `view`):
+one of the privileges on the resource; the privilege of a page is its action (`default`). A resource or role the ACL
+does not know throws, as `User::isAllowed()` of Nette:
 
 ```php
 use Drago\Permission\PrivilegeResolver;
@@ -297,13 +298,13 @@ and use the function `isAllowed()` with the same arguments:
 ## Privileges of a Presenter
 
 `PrivilegeCatalog` reads the privileges of a presenter from its code by the same rules: the pages (`action*()`,
-`render*()` and the templates next to it, `view` for `default`) and the signals and forms of the presenter and its
+`render*()` and the templates next to it, by their names) and the signals and forms of the presenter and its
 components. Signals with `#[View]` are left out. An administration of permissions offers them without any list kept
 by hand:
 
 ```php
 $catalog = new Drago\Permission\PrivilegeCatalog($presenterFactory);
-$catalog->getPrivileges('Backend:Blog'); // ['view', 'add', 'edit', 'delete', 'approveComment', …]
+$catalog->getPrivileges('Backend:Blog'); // ['default', 'add', 'edit', 'delete', 'approveComment', …]
 ```
 
 `getSources()` also tells which places of the code need each privilege, by kind (`PrivilegeCatalog::Page`,

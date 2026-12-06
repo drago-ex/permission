@@ -9,18 +9,18 @@ use Nette\Application\UI\Presenter;
 
 /**
  * Checks the ACL of a presenter, with the presenter name as the resource and the operation as the privilege:
- * the page (its action, "view" for "default") on startup, and a signal right before its handler runs, when the receiving
+ * the page (its action) on startup, and a signal right before its handler runs, when the receiving
  * component exists (its name, e.g. "delete", or what its attribute View, Add, Edit, Delete or Privilege sets).
  * @mixin Presenter
  * @phpstan-require-extends Presenter
  */
 trait Authorization
 {
-	/** Registers the check of the page (its action as the privilege, "view" for "default") on presenter startup. */
+	/** Registers the check of the page (its action as the privilege) on presenter startup. */
 	public function injectAuthorization(): void
 	{
 		$this->onStartup[] = function (): void {
-			$this->checkPrivilege(PrivilegeResolver::forAction($this->getAction()));
+			$this->checkPrivilege($this->getAction());
 		};
 	}
 

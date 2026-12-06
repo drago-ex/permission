@@ -21,17 +21,6 @@ use function is_string;
  */
 final class PrivilegeResolver
 {
-	/** The action of the page Nette opens without one; its privilege is "view". */
-	private const string DefaultAction = 'default';
-
-
-	/** The privilege of a page: "view" for the default action, else the name of the action ("users", "detail"). */
-	public static function forAction(string $action): string
-	{
-		return $action === self::DefaultAction ? View::Name : $action;
-	}
-
-
 	/**
 	 * The privilege a signal needs, null when the page is enough (View). It comes from the attribute (View, Add, Edit,
 	 * Delete, Privilege): of the handle*() method, else of the factory createComponent<Name>() or the class

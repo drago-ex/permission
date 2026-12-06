@@ -67,13 +67,6 @@ test('A resource the ACL does not know is an error, as in Nette', function () us
 });
 
 
-test('The page default needs the privilege view, other pages their own name', function () {
-	Assert::same('view', PrivilegeResolver::forAction('default'));
-	Assert::same('users', PrivilegeResolver::forAction('users'));
-	Assert::same('edit', PrivilegeResolver::forAction('edit'));
-});
-
-
 test('The attributes set the privilege of a signal', function () {
 	$articles = (new BlogPresenter)['articles'];
 	Assert::same('add', PrivilegeResolver::forSignal($articles, 'add'));

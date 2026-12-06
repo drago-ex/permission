@@ -156,7 +156,7 @@ final class TestUserStorage implements UserStorage
 
 /**
  * The presenter $name with the action and an optional signal ("receiver:signal") with its parameters,
- * for a user with the identity; a user may open "view" and "edit", the role legacy only the old name "default".
+ * for a user with the identity; a user may open "default" and "edit".
  * @param array<string, mixed> $params
  */
 function createPresenter(
@@ -172,9 +172,7 @@ function createPresenter(
 	$acl->addRole(Role::Guest);
 	$acl->addRole(Role::User, Role::Guest);
 	$acl->addResource('Admin');
-	$acl->addRole('legacy');
-	$acl->allow(Role::User, 'Admin', ['view', 'edit']);
-	$acl->allow('legacy', 'Admin', 'default');
+	$acl->allow(Role::User, 'Admin', ['default', 'edit']);
 
 	$presenter = new GuardedPresenter;
 	$presenter->setParent(null, $name);
@@ -226,12 +224,6 @@ test('A page is checked by its action', function () {
 	Assert::null($presenter->redirectedTo);
 
 	$presenter = createPresenter(user(), action: 'comments');
-	Assert::exception(fn() => $presenter->onStartup(), BadRequestException::class, 'Forbidden', 403);
-});
-
-
-test('The page default needs the privilege view, not its action name', function () {
-	$presenter = createPresenter(new SimpleIdentity(2, ['legacy']));
 	Assert::exception(fn() => $presenter->onStartup(), BadRequestException::class, 'Forbidden', 403);
 });
 

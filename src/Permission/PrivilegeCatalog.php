@@ -15,7 +15,7 @@ use function strlen;
 
 /**
  * Reads the privileges of a presenter from its code, with the same rules the Authorization trait checks:
- * the pages (action*(), render*() and the templates next to the presenter; "view" for "default") and the signals of
+ * the pages (action*(), render*() and the templates next to the presenter) and the signals of
  * the presenter and of its components (handle*() methods and forms, named by their attribute Add, Edit, Delete or
  * Privilege or by their own name). Signals with View or with the privilege from a parameter are left out. For
  * an administration of permissions.
@@ -78,7 +78,7 @@ final readonly class PrivilegeCatalog
 			$name = $method->getName();
 			foreach (['action', 'render'] as $prefix) {
 				if (str_starts_with($name, $prefix) && strlen($name) > strlen($prefix)) {
-					$this->addSource($sources, PrivilegeResolver::forAction(lcfirst(substr($name, strlen($prefix)))), self::Page, $name);
+					$this->addSource($sources, lcfirst(substr($name, strlen($prefix))), self::Page, $name);
 				}
 			}
 		}
@@ -87,7 +87,7 @@ final readonly class PrivilegeCatalog
 		foreach ($file !== false ? (glob(dirname($file) . '/*.latte') ?: []) : [] as $template) {
 			$name = basename($template, '.latte');
 			if (!str_starts_with($name, '@')) {
-				$this->addSource($sources, PrivilegeResolver::forAction($name), self::Page, basename($template));
+				$this->addSource($sources, $name, self::Page, basename($template));
 			}
 		}
 	}
